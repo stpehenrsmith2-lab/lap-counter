@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPS Lap Counter</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+        
+        .icon {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 20px;
+            background: #3b82f6;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            color: #1f2937;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        
+        h2 {
+            font-size: 2rem;
+            color: #1f2937;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+        
+        .subtitle {
+            color: #6b7280;
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 16px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+        
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background: #059669;
+        }
+        
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+        
+        .btn-secondary {
+            background: #d1d5db;
+            color: #374151;
+        }
+        
+        .btn-secondary:hover {
+            background: #9ca3af;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #374151;
+            font-weight: 500;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        
+        .form-input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+        
+        .form-help {
+            font-size: 0.875rem;
+            color: #6b7280;
+            margin-top: 4px;
+        }
+        
+        .error {
+            background: #fef2f2;
+            border: 1px solid #f87171;
+            color: #dc2626;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+        }
+        
+        .lap-count {
+            font-size: 6rem;
+            font-weight: bold;
+            color: #1f2937;
+            margin-bottom: 20px;
+        }
+        
+        .distance-display {
+            background: #f3f4f6;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .distance-label {
+            font-size: 0.9rem;
+            color: #6b7280;
+            margin-bottom: 4px;
+        }
+        
+        .distance-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #1f2937;
+        }
+        
+        .settings-display {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: #6b7280;
+            margin-bottom: 20px;
+        }
+        
+        .counting-bg {
+            background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);
+        }
+        
+        .config-bg {
+            background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%);
+        }
+        
+        .note {
+            font-size: 0.8rem;
+            color: #6b7280;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+
+    <script>
+        class LapCounter {
+            constructor() {
+                this.screen = 'welcome';
+                this.startLocation = null;
+                this.currentLocation = null;
+                this.distanceThreshold = 10;
+                this.cooldownPeriod = 30;
+                this.lapCount = 0;
+                this.isTracking = false;
+                this.lastLapTime = 0;
+                this.locationError = null;
+                this.watchId = null;
+                
+                this.init();
+            }
+            
+            init() {
+                this.render();
+            }
+            
+            calculateDistance(lat1, lon1, lat2, lon2) {
+                const R = 6371000; // Earth's radius in meters
+                const dLat = (lat2 - lat1) * Math.PI / 180;
+                const dLon = (lon2 - lon1) * Math.PI / 180;
+                const a = 
+                    Math.sin(dLat/2) * Math.sin(dLat/2) +
+                    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                    Math.sin(dLon/2) * Math.sin(dLon/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                return R * c;
+            }
+            
+            announceLap(count) {
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(`Lap ${count}`);
+                    utterance.volume = 1;
+                    utterance.rate = 1;
+                    speechSynthesis.speak(utterance);
+                }
+            }
+            
+            setStartingLocation() {
+                if (!navigator.geolocation) {
+                    this.locationError = 'Geolocation is not supported by this browser';
+                    this.render();
+                    return;
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        this.startLocation = {
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude
+                        };
+                        this.currentLocation = this.startLocation;
+                        this.locationError = null;
+                        this.screen = 'config';
+                        this.render();
+                    },
+                    (error) => {
+                        this.locationError = `Location error: ${error.message}`;
+                        this.render();
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+                );
+            }
+            
+            startTracking() {
+                if (!navigator.geolocation) {
+                    this.locationError = 'Geolocation is not supported';
+                    this.render();
+                    return;
+                }
+
+                this.isTracking = true;
+                this.screen = 'counting';
+                this.lapCount = 0;
+                this.lastLapTime = Date.now();
+                this.render();
+
+                this.watchId = navigator.geolocation.watchPosition(
+                    (position) => {
+                        this.currentLocation = {
+                            latitude: position.coords.latitude,
+                            longitude: position.coords.longitude
+                        };
+                        
+                        if (this.startLocation) {
+                            const distance = this.calculateDistance(
+                                this.startLocation.latitude,
+                                this.startLocation.longitude,
+                                this.currentLocation.latitude,
+                                this.currentLocation.longitude
+                            );
+
+                            const now = Date.now();
+                            const timeSinceLastLap = (now - this.lastLapTime) / 1000;
+
+                            if (distance <= this.distanceThreshold && timeSinceLastLap >= this.cooldownPeriod) {
+                                this.lapCount++;
+                                this.lastLapTime = now;
+                                this.announceLap(this.lapCount);
+                            }
+                        }
+                        this.render();
+                    },
+                    (error) => {
+                        this.locationError = `Tracking error: ${error.message}`;
+                        this.render();
+                    },
+                    { enableHighAccuracy: true, timeout: 5000, maximumAge: 1000 }
+                );
+            }
+            
+            stopTracking() {
+                if (this.watchId) {
+                    navigator.geolocation.clearWatch(this.watchId);
+                    this.watchId = null;
+                }
+                this.isTracking = false;
+                this.screen = 'welcome';
+                this.render();
+            }
+            
+            getCurrentDistance() {
+                if (!this.startLocation || !this.currentLocation) return 0;
+                return Math.round(this.calculateDistance(
+                    this.startLocation.latitude,
+                    this.startLocation.longitude,
+                    this.currentLocation.latitude,
+                    this.currentLocation.longitude
+                ));
+            }
+            
+            renderWelcomeScreen() {
+                return `
+                    <div class="container">
+                        <div class="card">
+                            <div class="icon">📍</div>
+                            <h1>Lap Counter</h1>
+                            <p class="subtitle">GPS-based automatic lap tracking</p>
+                            
+                            ${this.locationError ? `<div class="error">${this.locationError}</div>` : ''}
+                            
+                            <button class="btn btn-primary" onclick="app.setStartingLocation()">
+                                📍 Start Counting Laps From Here
+                            </button>
+                            
+                            <p class="note">This will set your current location as the lap reference point</p>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            renderConfigScreen() {
+                return `
+                    <div class="container config-bg">
+                        <div class="card">
+                            <div class="icon">⚙️</div>
+                            <h2>Configure Settings</h2>
+                            <p class="subtitle">Set your lap detection parameters</p>
+                            
+                            <div class="form-group">
+                                <label class="form-label">Distance Threshold (metres)</label>
+                                <input type="number" class="form-input" value="${this.distanceThreshold}" 
+                                       onchange="app.distanceThreshold = parseInt(this.value)" min="1" max="100">
+                                <p class="form-help">How close to the start point triggers a lap</p>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label class="form-label">Cooldown Period (seconds)</label>
+                                <input type="number" class="form-input" value="${this.cooldownPeriod}" 
+                                       onchange="app.cooldownPeriod = parseInt(this.value)" min="5" max="300">
+                                <p class="form-help">Time before next lap can be counted (prevents double-counting)</p>
+                            </div>
+                            
+                            <button class="btn btn-success" onclick="app.startTracking()">
+                                ▶️ Start Lap Counting
+                            </button>
+                            
+                            <button class="btn btn-secondary" onclick="app.screen = 'welcome'; app.render();">
+                                Back
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            renderCountingScreen() {
+                return `
+                    <div class="container counting-bg">
+                        <div class="card">
+                            <div class="lap-count">${this.lapCount}</div>
+                            <p class="subtitle">Laps Completed</p>
+                            
+                            <div class="distance-display">
+                                <div class="distance-label">Distance from start</div>
+                                <div class="distance-value">${this.getCurrentDistance()}m</div>
+                            </div>
+                            
+                            <div class="settings-display">
+                                <span>Threshold: ${this.distanceThreshold}m</span>
+                                <span>Cooldown: ${this.cooldownPeriod}s</span>
+                            </div>
+                            
+                            ${this.locationError ? `<div class="error">${this.locationError}</div>` : ''}
+                            
+                            <button class="btn btn-danger" onclick="app.stopTracking()">
+                                Stop Counting
+                            </button>
+                            
+                            <p class="note">Lap announcements will be spoken aloud</p>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            render() {
+                let html = '';
+                
+                switch(this.screen) {
+                    case 'welcome':
+                        html = this.renderWelcomeScreen();
+                        break;
+                    case 'config':
+                        html = this.renderConfigScreen();
+                        break;
+                    case 'counting':
+                        html = this.renderCountingScreen();
+                        break;
+                }
+                
+                document.getElementById('app').innerHTML = html;
+            }
+        }
+        
+        // Initialize the app when page loads
+        let app;
+        document.addEventListener('DOMContentLoaded', function() {
+            app = new LapCounter();
+        });
+    </script>
+</body>
+</html>
